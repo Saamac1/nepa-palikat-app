@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<!-- pwa -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nepa">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#14141c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<!-- /pwa -->
+<title>Nepa-palikkaeditori</title>
+<style>
+/* latausilmoitus sivun sisällä: näkyy ennen muita tiedostoja */
+html, body { background: #14141c; }
+#loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+  background: #14141c; color: #e8e6ff; font: 16px/1.4 system-ui, -apple-system, sans-serif; text-align: center; padding: 20px; }
+#loading[hidden] { display: none; }
+#loading .track { width: min(280px, 70vw); height: 10px; border-radius: 5px; background: #2c2c48; overflow: hidden; }
+#loadBar { width: 4%; height: 100%; border-radius: 5px; background: #7c78e8; transition: width .2s; }
+#loading .cube { width: 56px; height: 56px; animation: loadpulse 1.4s ease-in-out infinite; }
+#loading.failed .cube, #loading.failed .track { display: none; }
+@keyframes loadpulse { 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { #loading .cube { animation: none; } }
+</style>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="loading" role="status">
+  <svg class="cube" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 5-9 5-9-5z" fill="#b8b4ff"/><path d="M3 7l9 5v10l-9-5z" fill="#7c78e8"/><path d="M21 7l-9 5v10l9-5z" fill="#514dae"/></svg>
+  <div id="loadText">Ladataan editoria…</div>
+  <div class="track"><div id="loadBar"></div></div>
+</div>
+<div id="view"></div>
+
+<!-- yläpalkki: valikko ja tila -->
+<header id="topbar">
+  <button id="menuBtn" class="icon" title="Valikko">☰</button>
+  <div class="seg" id="modes">
+    <button data-mode="rakenna" title="Napautus lisää palikan pinnan viereen (1)">＋ Lisää</button>
+    <button data-mode="korvaa" title="Napautus korvaa palikan muodon ja/tai värit siveltimellä (2)">⇄ Korvaa</button>
+    <button data-mode="valitse" title="Napautus siirtää kursorin palikkaan, jota voi sitten muokata (3)">⌖ Valitse</button>
+    <button data-mode="siirra" title="Siirrä palikkaa, aluetta tai ryhmää: veto tai kursorinapit (4)">✥ Siirrä</button>
+    <button data-mode="poista" title="Napautus poistaa palikan (5)">− Poista</button>
+  </div>
+</header>
+<button id="helpBtn" class="icon" title="Ohje">?</button>
+<button id="layersBtn" class="icon" title="Ryhmät">▤</button>
+
+<!-- zoom-liukusäädin vasempaan reunaan (vasen käsi) -->
+<div id="zoom" title="Zoom: vedä ylös = lähemmäs">
+  <span class="zlabel">＋</span>
+  <div id="ztrack"><div id="zthumb"></div></div>
+  <span class="zlabel">−</span>
+</div>
+<div id="status">Ladataan…</div>
+<div id="editbar" hidden>
+  <b id="ebName"></b><small id="ebSize"></small>
+  <button id="ebMinus" class="icon" title="Pienennä ruudukkohuonetta" aria-label="Pienennä huonetta">−</button>
+  <button id="ebPlus" class="icon" title="Suurenna ruudukkohuonetta" aria-label="Suurenna huonetta">＋</button>
+  <button id="ebDone" class="primary" title="Lopeta ryhmän muokkaus (Esc)">✓ Valmis</button>
+</div>
+<div id="selbar" hidden>
+  <span id="selbartext"></span>
+  <span class="seg" id="sbRep"><button data-rep="muoto" title="Korvaa muoto ja kierto">Muoto</button><button data-rep="vari" title="Korvaa värit">Väri</button></span>
+  <button id="sbArea" title="Aluevalinta: osoita alkupiste ja loppupiste (B)">▣ Alue</button>
+  <button id="sbAreaOk" class="primary" title="Vahvista piste (B)">✓ Valitse</button>
+  <button id="sbNew" class="primary" title="Tee valituista palikoista uusi ryhmä">Uusi ryhmä</button>
+  <button id="sbEdit" class="primary" title="Muokkaa ryhmää ruudukkohuoneessa">✎ Muokkaa</button>
+  <button id="sbRename" title="Nimeä ryhmä">Nimeä</button>
+  <button id="sbMove" title="Siirrä valintaa (Siirrä-tila)">✥ Siirrä</button>
+  <button id="sbClear" class="icon small" title="Tyhjennä valinta">✕</button>
+</div>
+<div id="toast"></div>
+
+<!-- hampurilaisvalikko -->
+<nav id="menu" hidden>
+  <button data-win="charwin">▦ Merkkivalitsin</button>
+  <button data-win="layerwin">▤ Ryhmät</button>
+  <hr>
+  <button id="export">⇩ Vie maailma (JSON)</button>
+  <label class="button">⇧ Tuo maailma (JSON)<input id="import" type="file" accept=".json,application/json" hidden></label>
+  <button id="example">Esimerkkimaailma</button>
+  <button id="clear" class="danger">Tyhjennä maailma</button>
+  <button id="install" hidden>⤓ Asenna sovellukseksi</button>
+  <p class="hint">Maailma tallentuu automaattisesti selaimeen.</p>
+</nav>
+
+<!-- vasen alakulma: kumoa, tee uudelleen ja kursorin liikutus -->
+<div id="leftdock">
+<div id="undopad" class="pad">
+  <button id="undo" title="Kumoa (Ctrl+Z)" aria-label="Kumoa">↶</button>
+  <button id="redo" title="Tee uudelleen (Ctrl+Y)" aria-label="Tee uudelleen">↷</button>
+</div>
+<div id="cursorpad" class="pad">
+  <div class="padgrid">
+    <span></span><button data-move="fwd" title="Kursori poispäin (↑)">▲</button><button data-move="up" title="Kursori ylös (PgUp)">⤒</button>
+    <button data-move="left" title="Kursori vasemmalle (←)">◀</button><button id="centerBtn" title="Pudota kursori palikan tai lattian päälle (C)">⇣</button><button data-move="right" title="Kursori oikealle (→)">▶</button>
+    <span></span><button data-move="back" title="Kursori lähemmäs (↓)">▼</button><button data-move="down" title="Kursori alas (PgDn)">⤓</button>
+  </div>
+</div>
+</div>
+
+<!-- oikea alakulma: kuvakulmanapit ja oikeassa reunassa peukalon toimintonapit -->
+<div id="rightdock">
+<div id="midcol">
+<button id="brushBtn" title="Napautus avaa merkkivalitsimen. Pyyhkäisy kääntää 90°: ylös/alas X, vaaka Y, diagonaali Z"><img id="brushImg" alt=""><span id="brushName">kuutio</span></button>
+<div id="viewpad" class="pad">
+  <div class="padgrid">
+    <button data-view="rotl" title="Kierrä näkymää vasemmalle">⟲</button><button data-view="tiltup" title="Kallista ylös">⤒</button><button data-view="rotr" title="Kierrä näkymää oikealle">⟳</button>
+    <button data-view="top" title="Ylhäältä">▣</button><button data-view="home" title="Perusnäkymä">⌂</button><button data-view="front" title="Edestä">◫</button>
+    <button id="projBtn" title="Vaihda ortografinen / perspektiivi (O)">Pers</button><button data-view="tiltdn" title="Kallista alas">⤓</button><span></span>
+  </div>
+</div>
+</div>
+<div id="actpad" class="pad">
+  <div class="actions">
+    <button id="colorBtn" title="Väri: avaa paletti"><span id="colorSw"></span></button>
+    <button id="placeBtn" class="primary" title="Aseta palikka kursoriin (Enter/välilyönti)">Aseta</button>
+    <button id="deleteBtn" class="danger" title="Poista kursorin palikka (Delete)">Poista</button>
+    <button id="pickBtn" title="Pipetti: ota kursorin palikka siveltimeksi (I)">Pipetti</button>
+  </div>
+</div>
+</div>
+
+<!-- merkkivalitsin: kelluva ikkuna, avautuu siveltimestä -->
+<section id="charwin" class="win" hidden>
+  <div class="winhead">
+    <span class="grip">⠿</span>
+    <nav class="wtabs" id="cwtabs">
+      <button data-ctab="d2" title="C64-merkistö">2D</button>
+      <button data-ctab="graf" title="Grafiikkamerkit graafisessa järjestyksessä">Grafiikka</button>
+      <button data-ctab="d3" title="3D-muodot ryhmittäin">3D</button>
+    </nav>
+    <button class="icon small wclose" title="Sulje">✕</button>
+  </div>
+  <div class="winbody">
+    <div class="ctab" data-ctab="d2">
+      <label id="cprevlab" title="Käänteinen merkki: urapalan värit vaihtuvat (runko = edustaväri, ura = taustaväri)">
+        <input type="checkbox" id="cpRev"> Käänteinen
+      </label>
+      <canvas id="atlas"></canvas>
+    </div>
+    <div class="ctab" data-ctab="graf">
+      <canvas id="grafatlas"></canvas>
+    </div>
+    <div class="ctab" data-ctab="d3">
+      <input id="search" type="search" placeholder="Hae kaikista (esim. kuutio, kiila, iso_A)" autocomplete="off">
+      <div id="groups"></div>
+      <div id="blocks"></div>
+    </div>
+    <div id="cpsel">
+      <div id="cpinfo">Valitse merkki.</div>
+      <div id="cpvars"></div>
+      <div id="cpthick">
+        <button id="thinBtn" title="Ohuempi levy (−)">− ohuempi</button>
+        <span id="thickval">levy</span>
+        <button id="thickBtn" title="Paksumpi levy (+)">＋ paksumpi</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ryhmät: kelluva ikkuna (hierarkia: pääryhmät ja aliryhmät) -->
+<section id="layerwin" class="win" hidden>
+  <div class="winhead">
+    <span class="grip">⠿</span>
+    <span class="wtitle">Ryhmät</span>
+    <button class="icon small wclose" title="Sulje">✕</button>
+  </div>
+  <div class="winbody">
+      <div id="rglist"></div>
+      <div class="row">
+        <button id="rgNew">＋ Uusi ryhmä</button>
+        <button id="rgSub">＋ Aliryhmä</button>
+        <button id="rgRename">Nimeä</button>
+        <button id="rgEditBtn" class="primary">✎ Muokkaa</button>
+      </div>
+      <div id="rgops">
+        <p class="hint" id="rginfo"></p>
+        <label class="prow">Pääryhmä <select id="rgParentSel"></select></label>
+        <div class="row">
+          <button id="rgIsolate">Näytä vain tämä</button>
+          <button id="rgMove" class="primary">✥ Siirrä ryhmää</button>
+        </div>
+        <div class="prow"><label for="rgMergeSel">Yhdistä ryhmään</label> <select id="rgMergeSel"></select><button id="rgMerge">Yhdistä</button></div>
+        <div class="row"><button id="rgDelete" class="danger">Poista ryhmä palikoineen</button></div>
+      </div>
+  </div>
+</section>
+
+<!-- väripaletti, avautuu värinapista -->
+<div id="palpop" hidden>
+  <div class="seg" id="poptarget">
+    <button data-target="vari">Runko / tausta</button>
+    <button data-target="vari2">Ura / edusta</button>
+  </div>
+  <div id="poppalette"></div>
+</div>
+
+<!-- vanhan värivälilehden osat: piilossa, värinappi ja paletti korvaavat -->
+<div hidden>
+  <div class="seg" id="colortarget">
+        <button data-target="vari">Runko / tausta</button>
+        <button data-target="vari2">Ura / edusta</button>
+      </div>
+      <div id="palette"></div>
+      <button id="swapColors" class="wide">⇄ Vaihda tausta ja ura</button>
+      <p class="hint" id="colorhint"></p>
+</div>
+
+<div id="namedlg" hidden>
+  <b id="nameTitle">Ryhmän nimi</b>
+  <input id="nameInput" type="text" maxlength="40" autocomplete="off" placeholder="esim. Talo">
+  <div class="row"><button id="nameCancel">Peruuta</button><button id="nameOk" class="primary">OK</button></div>
+</div>
+<div id="help" hidden>
+  <h3>Ohje</h3>
+  <p><b>Kursori</b> (keltainen laatikko) pysyy aina ruudun keskellä; kun kursoria siirretään, maailma liukuu sen alla. Näkymä kiertää ja zoomaa kursorin ympärillä. Kaikki toiminnot kohdistuvat kursoriin.</p>
+  <ul>
+    <li><b>Lisää</b>: napauta pintaa → palikka lisätään sen viereen.</li>
+    <li><b>Korvaa</b>: napauta palikkaa → se saa siveltimen muodon ja värit. Yläreunan napeista Muoto ja Väri voi ottaa toisen pois: pelkkä Väri värittää, pelkkä Muoto vaihtaa muodon ja säilyttää palikan värit. Merkin, värin ja kierron valinnat koskevat tässä tilassa vain sivellintä.</li>
+    <li><b>Valitse</b>: napauta palikkaa → kursori siirtyy siihen, ja merkin, värin ja kierron valinnat muokkaavat sitä.</li>
+    <li><b>Siirrä</b>: vedä palikkaa sormella, kynällä tai hiirellä vaakasuunnassa, tai napauta sitä ja käytä kursorinappeja (myös ⤒/⤓). Jos tiellä on palikka, siirrettävä nousee sen päälle ja laskeutuu sen jälkeen takaisin.</li>
+    <li><b>Alue</b> (Valitse- ja Siirrä-tiloissa): paina ▣ Alue (tai B). Paina alkupistettä ja vedä loppupisteeseen: valinta päivittyy vedon aikana ja nosto vahvistaa sen. Tai pisteittäin: napauta alkupiste, tai ohjaa kursori nuolilla ja paina ✓. Osoita loppupiste samoin, säädä tarvittaessa nuolilla ja paina ✓ Valitse. Alueen voi siirtää tai tehdä siitä ryhmän.</li>
+    <li><b>Ryhmät</b>: ryhmän palikan napautus valitsee missä tahansa tilassa koko ryhmän, ja sen voi siirtää. Palikoita voi muokata vain ✎ Muokkaa -huoneessa. Valitun ryhmän tai alueen tuplanapautus tai pitkä painallus avaa huoneen; irrallisesta alueesta tulee samalla ryhmä.</li>
+    <li><b>Poista</b>: napauta palikkaa → se poistetaan.</li>
+    <li>Värinappi (Aseta-napin yläpuolella) näyttää värin koko ajan; napautus avaa paletin.</li>
+    <li>Zoom: vasemman reunan liukusäädin (ylös = lähemmäs).</li>
+    <li>Siveltimen iso kuva (värinapin vasemmalla): napautus avaa ja sulkee merkkivalitsimen: 2D = C64-merkistö (täppä Käänteinen), Grafiikka = grafiikkamerkit graafisessa järjestyksessä (levyille − / + paksuus; tyhjät ruudut = pyyhekumi), 3D = muodot ryhmittäin. Ikkunaa voi siirtää otsikosta.</li>
+    <li>Kierto: pyyhkäise siveltimen kuvaa; yksi pyyhkäisy kääntää 90°. Ylös/alas = X-akseli, vaaka = Y-akseli, diagonaali = Z-akseli.</li>
+    <li>Kumoa ja tee uudelleen: ↶ ↷ kursorinappien yläpuolella.</li>
+    <li>☰-valikko: merkkivalitsin ja ryhmät sekä tiedostotoiminnot.</li>
+    <li>Pers/Orto-nappi vaihtaa perspektiivi- ja ortografisen projektion välillä (O).</li>
+    <li>Kursorin nuolet liikkuvat kuvakulman mukaan; ⤒/⤓ ylös ja alas.</li>
+    <li>Merkin, värin ja kierron valinnat: Lisää- ja Korvaa-tiloissa ne muuttavat vain sivellintä, muissa tiloissa kursorin palikkaa. Uuden merkin valinta Siirrä- tai Poista-tilassa vaihtaa kursorin palikan ja siirtyy Korvaa-tilaan.</li>
+    <li><b>Ryhmän muokkaus</b>: ryhmä 1 on laakea perustaso. Muun ryhmän palikan valinta tuo napin ✎ Muokkaa: silloin näkyy vain se ryhmä ruudukkohuoneen sisällä. Napauta seinän tai lattian ruutua → palikka tulee sitä vasten. − / ＋ muuttaa huoneen kokoa, ✓ Valmis (Esc) palaa perustasolle.</li>
+    <li>▤-nappi (?-napin alla) avaa Ryhmät-ikkunan: puu pääryhmistä ja aliryhmistä. Siellä ryhmän voi nimetä, muokata, siirtää, yhdistää toiseen ryhmään tai poistaa; Pääryhmä-valikko siirtää ryhmän toisen alle.</li>
+    <li>Kynällä tai hiirellä voi piirtää vetämällä (Lisää, Korvaa, Poista). Piirtäessä maailma ei liiku ja kursori piiloutuu; se palaa keskelle, kun käytät kursorinappeja.</li>
+    <li>Näkymä: yksi sormi, oikea nappi tai hiiren liike Ctrl pohjassa kiertää, kaksi sormea / rulla zoomaa (aina kursorin ympäri), oikean alakulman napit. ⇣ pudottaa kursorin alla olevan palikan tai lattian päälle.</li>
+    <li>Näppäimet: nuolet, PgUp/PgDn, Enter = tilan toiminto (vihreä/sininen/punainen nappi), Delete = poista, I = pipetti, R/F/V = kierrot, C = pudota kursori, 1–5 = tila, B = aluevalinta.</li>
+  </ul>
+  <button id="helpClose">Sulje</button>
+</div>
+
+<!-- pwa -->
+<script>
+// asennus sovellukseksi: vaatii https:n (tai localhostin)
+(() => {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('Offline-tuki ei käynnistynyt:', e.message));
+  const b = document.getElementById('install');
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  let ask = null;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); ask = e; b.hidden = false; });
+  addEventListener('appinstalled', () => { b.hidden = true; });
+  if (ios && !standalone) b.hidden = false;
+  b.onclick = async () => {
+    if (ask) { ask.prompt(); await ask.userChoice; ask = null; b.hidden = true; }
+    else b.textContent = 'Safarissa: Jaa → Lisää Koti-valikkoon';
+  };
+})();
+</script>
+<!-- /pwa -->
+<script type="module" src="main.js"></script>
+</body>
+</html>

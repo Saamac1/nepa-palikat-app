@@ -1,0 +1,292 @@
+{
+ "versio": "0.5.1",
+ "kirjasto": "nepa_palikat.json",
+ "paletti": "c64_paletti.json",
+ "koko": [
+  4,
+  4,
+  3
+ ],
+ "palikat": [
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    0,
+    0,
+    0
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    0,
+    0,
+    1
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    0,
+    0,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    1,
+    0,
+    0
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    1,
+    0,
+    1
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    1,
+    0,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    2,
+    0,
+    0
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    2,
+    0,
+    1
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    2,
+    0,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    3,
+    0,
+    0
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    3,
+    0,
+    1
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    3,
+    0,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 11
+  },
+  {
+   "tunnus": "PET3D_L_A0_kuutio",
+   "sijainti": [
+    0,
+    1,
+    0
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 2
+  },
+  {
+   "tunnus": "PET3D_L_5F_kiila",
+   "sijainti": [
+    1,
+    1,
+    0
+   ],
+   "kierto": [
+    0,
+    0,
+    1
+   ],
+   "vari": 2
+  },
+  {
+   "tunnus": "PET3D_T_40_vaaka",
+   "sijainti": [
+    3,
+    1,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    1
+   ],
+   "vari": 9
+  },
+  {
+   "tunnus": "PET3D_T_40_vaaka",
+   "sijainti": [
+    3,
+    2,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    1
+   ],
+   "vari": 9
+  },
+  {
+   "tunnus": "PET3D_T_5A_timantti",
+   "sijainti": [
+    3,
+    3,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 7
+  },
+  {
+   "tunnus": "PET3D_S_51_pallo",
+   "sijainti": [
+    2,
+    1,
+    1
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 14
+  },
+  {
+   "tunnus": "PET3D_T_40_vaaka",
+   "sijainti": [
+    1,
+    1,
+    2
+   ],
+   "kierto": [
+    0,
+    1,
+    0
+   ],
+   "vari": 6
+  },
+  {
+   "tunnus": "PET3D_K_iso_N",
+   "sijainti": [
+    0,
+    1,
+    2
+   ],
+   "kierto": [
+    0,
+    0,
+    0
+   ],
+   "vari": 1
+  }
+ ]
+}
