@@ -1207,6 +1207,14 @@ function placeAtCursor() {
   }
   placeAt(key(cursor));
 }
+// Insert lisää siveltimen palikan kursoriin tilasta riippumatta (ei korvaa olemassa olevaa)
+function insertAtCursor() {
+  if (cursorHidden) { cursorHidden = false; refresh(); return; }
+  const k = key(cursor);
+  if (world.has(k) && !hiddenAt(k)) { toast('Kursorissa on jo palikka'); return; }
+  if (eraser) { toast('Tyhjä merkki valittuna'); return; }
+  placeAt(k);
+}
 function deleteAtCursor() {
   if (cursorHidden) { cursorHidden = false; refresh(); return; }
   deleteAt(key(cursor));
@@ -1671,6 +1679,13 @@ const VIEW = {
     animateView(t, t.clone().add(new THREE.Vector3(0, 0.15 * r, r)));
   },
   home: () => { const t = new THREE.Vector3(...cursor); animateView(t, t.clone().add(HOME.pos.clone().sub(HOME.target))); },
+  // Blenderin tapaan numpadista: suoraan edestä, takaa, sivuilta tai ylhäältä, etäisyys säilyy
+  side: (dir) => {
+    const t = new THREE.Vector3(...cursor);
+    const r = camDist();
+    animateView(t, t.clone().add(new THREE.Vector3(dir[0] * r, 0.0001 * r, dir[1] * r)));
+  },
+  flip: () => orbitTo(Math.PI, 0),
 };
 $$('[data-view]').forEach((b) => (b.onclick = VIEW[b.dataset.view]));
 $('centerBtn').onclick = dropCursor;
@@ -2091,6 +2106,12 @@ cv.addEventListener('pointerup', (e) => {
   if (endStroke(e)) return;
   const d = downs.get(e.pointerId);
   downs.delete(e.pointerId);
+  // hiiren oikean napin napautus (ilman vetoa) poistaa osoitetun palikan
+  if (d?.b === 2 && maxTouches <= 1 && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= 6 && performance.now() - d.t < 600) {
+    const h = pick(e);
+    if (h?.hit) deleteAt(h.hit);
+    return;
+  }
   if (!d || d.b !== 0 || maxTouches > 1) return;               // vain yhden sormen / vasemman napin napautus
   if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8 || performance.now() - d.t > 600) return;
   const h = pick(e);
@@ -2118,20 +2139,22 @@ cv.addEventListener('pointerup', (e) => {
 
 // --- näppäimistö ---------------------------------------------------------------------------------------
 window.addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key.toLowerCase();
   if (mod && k === 'z' && !e.shiftKey) undo();
   else if (mod && (k === 'y' || (k === 'z' && e.shiftKey))) redo();
+  else if (numpadKey(e)) { /* käsitelty */ }
   else if (mod) return;
-  else if (e.key === 'ArrowUp') moveCursor('fwd');
-  else if (e.key === 'ArrowDown') moveCursor('back');
-  else if (e.key === 'ArrowLeft') moveCursor('left');
-  else if (e.key === 'ArrowRight') moveCursor('right');
+  else if (e.key === 'ArrowUp' || k === 'w') moveCursor('fwd');
+  else if (e.key === 'ArrowDown' || k === 's') moveCursor('back');
+  else if (e.key === 'ArrowLeft' || k === 'a') moveCursor('left');
+  else if (e.key === 'ArrowRight' || k === 'd') moveCursor('right');
   else if (e.key === 'PageUp' || k === 'e') moveCursor('up');
   else if (e.key === 'PageDown' || k === 'q') moveCursor('down');
   else if (e.key === 'Enter' || e.key === ' ') placeAtCursor();
   else if (e.key === 'Delete' || e.key === 'Backspace') deleteAtCursor();
+  else if (e.key === 'Insert') insertAtCursor();
   else if (k === 'i') eyedrop();
   else if (k === 'r') rotateBrush('y');
   else if (k === 'f') rotateBrush('x');
@@ -2147,6 +2170,31 @@ window.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
+
+// numeronäppäimistö (e.code toimii myös NumLock pois päältä):
+// 1/3/7 = edestä/oikealta/ylhäältä (Ctrl: takaa/vasemmalta), 5 = orto/perspektiivi, 0 = perusnäkymä,
+// 4/6 kiertää, 8/2 kallistaa, 9 = vastakkainen puoli, . = pudota kursori,
+// + / − zoomaa, / = näytä vain valittu ryhmä, * = pipetti, Enter = tilan toiminto
+function numpadKey(e) {
+  const c = e.code;
+  if (!c.startsWith('Numpad')) return false;
+  const back = e.ctrlKey || e.metaKey;
+  const zoomBy = (f) => setZoom(1 - Math.log(camDist() * f / ZMIN) / Math.log(ZMAX / ZMIN));
+  const act = {
+    Numpad1: () => VIEW.side(back ? [0, -1] : [0, 1]), Numpad3: () => VIEW.side(back ? [-1, 0] : [1, 0]),
+    Numpad7: VIEW.top, Numpad5: () => $('projBtn').click(), Numpad0: VIEW.home,
+    Numpad4: () => orbitTo(-Math.PI / 12, 0), Numpad6: () => orbitTo(Math.PI / 12, 0),
+    Numpad8: () => orbitTo(0, -Math.PI / 12), Numpad2: () => orbitTo(0, Math.PI / 12),
+    Numpad9: VIEW.flip, NumpadDecimal: dropCursor,
+    NumpadAdd: () => zoomBy(0.8), NumpadSubtract: () => zoomBy(1.25),
+    NumpadDivide: () => { if (rg.sel != null || rg.iso) { rg.iso = !rg.iso; refresh(); } else toast('Valitse ensin ryhmä'); },
+    NumpadMultiply: () => eyedrop(), NumpadEnter: placeAtCursor,
+  }[c];
+  if (!act) return false;
+  act();
+  e.preventDefault();
+  return true;
+}
 
 // --- yläpalkki ja tiedosto ----------------------------------------------------------------------------
 $('undo').onclick = undo;
